@@ -400,6 +400,15 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  updateApplicationTracking: (
+    applicationId: string,
+    body: { status: string; note?: string | null; confirmation_reference?: string | null }
+  ) =>
+    request<ApplicationPreparation>(`/preparations/${applicationId}/tracking`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
   // Phase 7: Read-Only Gmail Integration & Recruiter Inbox (Outbound Sending Strictly Disabled)
   gmailStatus: () => request<GmailConnectionStatus>("/integrations/gmail/status"),
 

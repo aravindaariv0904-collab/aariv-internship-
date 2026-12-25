@@ -107,6 +107,16 @@ class CsrfOriginMiddleware(BaseHTTPMiddleware):
         if fe_parsed.scheme and fe_parsed.netloc:
             allowed.add(f"{fe_parsed.scheme}://{fe_parsed.netloc}".lower())
 
+        # In non-production local dev/testing, treat localhost and 127.0.0.1 on the same port as equivalent
+        if settings.app_env != "production":
+            loopback_aliases: set[str] = set()
+            for origin_val in allowed:
+                if "://localhost:" in origin_val or origin_val.endswith("://localhost"):
+                    loopback_aliases.add(origin_val.replace("://localhost", "://127.0.0.1", 1))
+                elif "://127.0.0.1:" in origin_val or origin_val.endswith("://127.0.0.1"):
+                    loopback_aliases.add(origin_val.replace("://127.0.0.1", "://localhost", 1))
+            allowed.update(loopback_aliases)
+
         if candidate_origin not in allowed:
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,

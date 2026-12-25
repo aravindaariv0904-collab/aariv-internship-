@@ -12,6 +12,7 @@ from app.core.security import get_current_user
 from app.models.user import User
 from app.schemas.preparation import (
     ApplicationPreparationResponse,
+    ApplicationTrackingUpdateRequest,
     DraftEditRequest,
     ExtractQuestionsRequest,
     PreparationCreateRequest,
@@ -25,6 +26,7 @@ from app.services.preparation_service import (
     get_owned_preparation,
     list_user_preparations,
     review_and_approve_preparation,
+    update_application_tracking,
     validate_preparation_evidence,
 )
 
@@ -140,5 +142,24 @@ def review_preparation(
         user=user,
         application_id=application_id,
         payload=payload,
+        correlation_id=_correlation_id(request),
+    )
+
+
+@router.patch("/{application_id}/tracking", response_model=ApplicationPreparationResponse)
+def patch_application_tracking(
+    application_id: uuid.UUID,
+    payload: ApplicationTrackingUpdateRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ApplicationPreparationResponse:
+    return update_application_tracking(
+        db,
+        user=user,
+        application_id=application_id,
+        new_status=payload.status,
+        note=payload.note,
+        confirmation_reference=payload.confirmation_reference,
         correlation_id=_correlation_id(request),
     )

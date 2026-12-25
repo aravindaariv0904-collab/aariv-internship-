@@ -54,6 +54,9 @@ export function ApplicationPrepView() {
 
   // Local draft edits map (answerId -> edited string)
   const [draftEdits, setDraftEdits] = useState<Record<string, string>>({});
+  const [trackingStatus, setTrackingStatus] = useState("PREPARED");
+  const [trackingRef, setTrackingRef] = useState("");
+  const [trackingNote, setTrackingNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -68,20 +71,20 @@ export function ApplicationPrepView() {
       setPreps(prepList);
       setOpportunities(oppRes.items);
       setResumes(resList);
-      if (!chosenOppId && oppRes.items.length > 0) {
-        setChosenOppId(oppRes.items[0].id);
+      if (oppRes.items.length > 0) {
+        setChosenOppId((cur) => cur || oppRes.items[0].id);
       }
-      if (!chosenResumeId && resList.length > 0) {
+      if (resList.length > 0) {
         const active = resList.find((r) => r.is_active) || resList[0];
-        setChosenResumeId(active.id);
+        setChosenResumeId((cur) => cur || active.id);
       }
-      if (!selectedId && prepList.length > 0) {
-        setSelectedId(prepList[0].id);
+      if (prepList.length > 0) {
+        setSelectedId((cur) => cur || prepList[0].id);
       }
     } catch {
       setErrorMsg("Unable to load application preparation workspace.");
     }
-  }, [chosenOppId, chosenResumeId, selectedId]);
+  }, []);
 
   useEffect(() => {
     void loadAll();
@@ -96,6 +99,9 @@ export function ApplicationPrepView() {
         next[a.id] = a.answer;
       }
       setDraftEdits(next);
+      setTrackingStatus(selectedPrep.status);
+      setTrackingRef(selectedPrep.confirmation_reference ?? "");
+      setTrackingNote("");
     }
   }, [selectedPrep]);
 
@@ -218,7 +224,7 @@ export function ApplicationPrepView() {
     try {
       const updated = await api.reviewPreparation(selectedPrep.id, {
         approve_for_preparation: true,
-        review_notes: "Reviewed in Application Preparation Workspace (Phase 5).",
+        review_notes: "Reviewed in Application Preparation Workspace.",
       });
       replacePrepInList(updated);
       setStatusMsg(
@@ -231,10 +237,31 @@ export function ApplicationPrepView() {
     }
   }
 
+  async function handleUpdateTracking(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedPrep) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const updated = await api.updateApplicationTracking(selectedPrep.id, {
+        status: trackingStatus,
+        note: trackingNote.trim() || null,
+        confirmation_reference: trackingRef.trim() || null,
+      });
+      replacePrepInList(updated);
+      setTrackingNote("");
+      setStatusMsg(`Tracking status updated to ${updated.status} (evidence source: user_reported).`);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.detail : "Failed to update tracking status.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <AppShell
-      title="Application Preparation Workspace"
-      subtitle="Evidence-based drafting, deterministic claim/limit validation & review — submission disabled until Phase 6"
+      title="Applications — Preparation & Tracking"
+      subtitle="Evidence-based drafting, pipeline tracking & event history — real employer portal submission remains disabled"
     >
       {statusMsg && (
         <div className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
@@ -601,6 +628,141 @@ export function ApplicationPrepView() {
                     </article>
                   );
                 })}
+              </section>
+
+              {/* Workflow H: Application Tracking Pipeline, Evidence Source Distinction & Event History */}
+              <section
+                aria-label="Application Tracking Pipeline"
+                className="rounded-xl border border-obsidian-700/80 bg-obsidian-900 p-5 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-zinc-100">
+                      Application Tracking Pipeline &amp; Event History
+                    </h3>
+                    <p className="text-[11px] text-zinc-400">
+                      Current stage: <code className="text-gold-300">{selectedPrep.status}</code>
+                      {selectedPrep.confirmation_reference
+                        ? ` · Confirmation Ref: ${selectedPrep.confirmation_reference}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    {Boolean(selectedPrep.confirmation_evidence?.portal_status) && (
+                      <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+                        PORTAL_VERIFIED
+                      </span>
+                    )}
+                    {Boolean(selectedPrep.confirmation_evidence?.email_evidence_source) && (
+                      <span className="rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-sky-300">
+                        EMAIL_DERIVED
+                      </span>
+                    )}
+                    {Boolean(selectedPrep.confirmation_evidence?.manual_evidence_source) && (
+                      <span className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                        USER_REPORTED
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "DISCOVERED",
+                    "VERIFIED",
+                    "ELIGIBLE",
+                    "PREPARED",
+                    "SUBMITTED",
+                    "ASSESSMENT",
+                    "INTERVIEW",
+                    "OFFER",
+                    "REJECTED",
+                  ].map((stage) => {
+                    const isCurrent = selectedPrep.status === stage;
+                    return (
+                      <span
+                        key={stage}
+                        className={`rounded-md border px-2 py-1 text-[10px] font-mono ${
+                          isCurrent
+                            ? "border-gold-400 bg-gold-500/20 text-gold-200 font-semibold"
+                            : "border-obsidian-800 bg-obsidian-950 text-zinc-500"
+                        }`}
+                      >
+                        {stage}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                <form
+                  onSubmit={handleUpdateTracking}
+                  className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-obsidian-800"
+                >
+                  <select
+                    aria-label="Tracking stage"
+                    value={trackingStatus}
+                    onChange={(e) => setTrackingStatus(e.target.value)}
+                    className="md:col-span-3 rounded-lg border border-obsidian-700 bg-obsidian-950 px-2.5 py-2 text-xs text-zinc-100"
+                  >
+                    <option value="PREPARED">PREPARED</option>
+                    <option value="SUBMITTED">SUBMITTED (Manual)</option>
+                    <option value="ASSESSMENT">ASSESSMENT</option>
+                    <option value="INTERVIEW">INTERVIEW</option>
+                    <option value="OFFER">OFFER</option>
+                    <option value="REJECTED">REJECTED</option>
+                  </select>
+                  <input
+                    type="text"
+                    aria-label="Confirmation reference"
+                    value={trackingRef}
+                    onChange={(e) => setTrackingRef(e.target.value)}
+                    placeholder="Optional manual confirmation ref (e.g. REF-MANUAL-01)"
+                    className="md:col-span-4 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-zinc-100 font-mono"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Tracking event note"
+                    value={trackingNote}
+                    onChange={(e) => setTrackingNote(e.target.value)}
+                    placeholder="Event note (e.g. Completed online assessment)"
+                    className="md:col-span-3 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-zinc-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="md:col-span-2 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-2 text-xs font-medium text-gold-200 hover:bg-gold-500/25 disabled:opacity-50"
+                  >
+                    Save Tracking
+                  </button>
+                </form>
+
+                {selectedPrep.events.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-obsidian-800">
+                    <p className="text-[11px] font-medium text-zinc-400">
+                      Recorded Application Events ({selectedPrep.events.length})
+                    </p>
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                      {selectedPrep.events.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-obsidian-800 bg-obsidian-950/70 px-3 py-2 text-[11px]"
+                        >
+                          <span className="font-mono text-zinc-200">{ev.event_type}</span>
+                          <span className="text-zinc-400 truncate max-w-md">
+                            {typeof ev.event_details?.note === "string" && ev.event_details.note
+                              ? ev.event_details.note
+                              : typeof ev.event_details?.new_status === "string"
+                                ? `Stage -> ${ev.event_details.new_status}`
+                                : JSON.stringify(ev.event_details).slice(0, 90)}
+                          </span>
+                          <span className="font-mono text-zinc-500">
+                            {new Date(ev.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
             </>
           )}

@@ -150,8 +150,8 @@ export function SecuritySettingsView() {
           </div>
 
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Automatic submission stays locked off until Phase 6 mock-portal policy tests pass. You
-            can pause all automation immediately at any time.
+            Real employer portal auto-submission remains locked off until explicit real-portal
+            review. You can pause all automation immediately at any time.
           </p>
 
           <div className="flex flex-wrap gap-3">

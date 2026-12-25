@@ -136,7 +136,7 @@ export function DashboardView() {
               <dd className="font-mono text-zinc-200">
                 {summary?.automation.last_successful_discovery_at
                   ? new Date(summary.automation.last_successful_discovery_at).toLocaleString()
-                  : "Not yet executed (Phase 2/4)"}
+                  : "Not yet executed"}
               </dd>
             </div>
             <div className="flex justify-between py-1.5 border-b border-obsidian-800">

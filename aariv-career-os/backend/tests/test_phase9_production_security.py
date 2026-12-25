@@ -366,3 +366,39 @@ def test_production_readiness_audit_endpoint_reports_honest_live_state(client: T
     assert checks_by_key["backup_status"]["status"] == "PASS"
     assert body["last_successful_backup_at"] is not None
     assert body["last_successful_restore_test_at"] is not None
+
+
+def test_application_tracking_update_and_cross_user_isolation(client: TestClient) -> None:
+    _register(client, "tracker.owner@example.com", "Tracker Owner")
+    seeded = client.post("/api/v1/opportunities/seed-samples")
+    assert seeded.status_code == 200
+    opp_id = seeded.json()["items"][0]["id"]
+
+    prep = client.post("/api/v1/preparations", json={"opportunity_id": opp_id})
+    assert prep.status_code == 201
+    app_id = prep.json()["id"]
+
+    upd = client.patch(
+        f"/api/v1/preparations/{app_id}/tracking",
+        json={
+            "status": "SUBMITTED",
+            "confirmation_reference": "REF-MANUAL-2029",
+            "note": "Submitted manually on official portal.",
+        },
+    )
+    assert upd.status_code == 200
+    body = upd.json()
+    assert body["status"] == "SUBMITTED"
+    assert body["confirmation_reference"] == "REF-MANUAL-2029"
+    assert body["confirmation_evidence"]["manual_evidence_source"] == "user_reported"
+    assert any(ev["event_type"] == "MANUAL_TRACKING_UPDATED" for ev in body["events"])
+
+    # Cross-user isolation: another user cannot update tracking on this application
+    client.post("/api/v1/auth/logout")
+    _register(client, "tracker.other@example.com", "Other User")
+    denied = client.patch(
+        f"/api/v1/preparations/{app_id}/tracking",
+        json={"status": "REJECTED", "note": "Unauthorized tamper"},
+    )
+    assert denied.status_code == 404
+

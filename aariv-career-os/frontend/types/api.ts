@@ -488,6 +488,9 @@ export interface ApplicationPreparation {
   status: string;
   preparation_status: string;
   approved_for_preparation_at: string | null;
+  submitted_at?: string | null;
+  confirmation_reference?: string | null;
+  confirmation_evidence?: Record<string, unknown>;
   submission_enabled: false;
   review_checklist: {
     resume_selected?: boolean;

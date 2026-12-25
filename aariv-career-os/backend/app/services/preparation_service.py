@@ -557,6 +557,9 @@ def _serialize_preparation(
         status=app_record.status,
         preparation_status=app_record.preparation_status,
         approved_for_preparation_at=app_record.approved_for_preparation_at,
+        submitted_at=app_record.submitted_at,
+        confirmation_reference=app_record.confirmation_reference,
+        confirmation_evidence=dict(app_record.confirmation_evidence or {}),
         submission_enabled=False,
         review_checklist=app_record.review_checklist_json or {},
         answers=[
@@ -581,6 +584,7 @@ def get_owned_preparation(
         select(Application)
         .options(selectinload(Application.answers), selectinload(Application.events))
         .where(Application.id == application_id, Application.user_id == user.id)
+        .execution_options(populate_existing=True)
     )
     if not app_record:
         raise HTTPException(
@@ -1170,6 +1174,67 @@ def review_and_approve_preparation(
             "approved_for_preparation": payload.approve_for_preparation,
             "preparation_status": next_state,
             "submission_triggered": False,
+        },
+        correlation_id=correlation_id,
+    )
+    db.commit()
+    return _serialize_preparation(
+        db, user=user, app_record=get_owned_preparation(db, user=user, application_id=application_id)
+    )
+
+
+def update_application_tracking(
+    db: Session,
+    *,
+    user: User,
+    application_id: uuid.UUID,
+    new_status: str,
+    note: str | None,
+    confirmation_reference: str | None,
+    correlation_id: str,
+) -> ApplicationPreparationResponse:
+    """Update manual application tracking status & record an event while keeping evidence sources distinct."""
+    app_record = get_owned_preparation(db, user=user, application_id=application_id)
+    prev_status = app_record.status
+    app_record.status = new_status
+
+    evidence = dict(app_record.confirmation_evidence or {})
+    if confirmation_reference and confirmation_reference.strip():
+        app_record.confirmation_reference = confirmation_reference.strip()
+        evidence["manual_reference"] = confirmation_reference.strip()
+        evidence["manual_evidence_source"] = "user_reported"
+    if new_status == "SUBMITTED" and app_record.submitted_at is None:
+        app_record.submitted_at = datetime.now(UTC)
+        evidence.setdefault("manual_evidence_source", "user_reported")
+    app_record.confirmation_evidence = evidence
+
+    db.add(
+        ApplicationEvent(
+            application_id=app_record.id,
+            event_type="MANUAL_TRACKING_UPDATED",
+            event_details={
+                "previous_status": prev_status,
+                "new_status": new_status,
+                "note": note.strip() if note else None,
+                "confirmation_reference": app_record.confirmation_reference,
+                "evidence_source": "user_reported",
+                "automated_portal_submission": False,
+            },
+        )
+    )
+    record_audit_event(
+        db,
+        action="application.tracking_updated",
+        resource_type="application",
+        resource_id=str(app_record.id),
+        outcome="SUCCESS",
+        actor_type="user",
+        actor_id=str(user.id),
+        user_id=user.id,
+        details={
+            "previous_status": prev_status,
+            "new_status": new_status,
+            "evidence_source": "user_reported",
         },
         correlation_id=correlation_id,
     )

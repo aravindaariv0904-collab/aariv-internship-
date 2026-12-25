@@ -295,7 +295,39 @@ def get_production_readiness_audit(
         )
     )
 
-    # 12. Overall Production Release Readiness Rollup
+    # 12. Real Recorded Verification Evidence (never hardcoded PASS; reads verification_status.json if present)
+    verif_path = PROJECT_ROOT / "storage" / "backups" / "verification_status.json"
+    verif_meta: dict = {}
+    if verif_path.is_file():
+        try:
+            verif_meta = json.loads(verif_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            verif_meta = {}
+
+    for key, label, meta_key in (
+        ("test_suite_status", "Automated Test Suite (Backend + Frontend)", "test_suite"),
+        ("build_status", "Frontend Production Build & Typecheck", "build"),
+        ("security_audit_status", "Security Audit & Negative Tests", "security_audit"),
+        ("double_verification_status", "Double-Verification (Pass 1 + Pass 2)", "double_verification"),
+    ):
+        entry = verif_meta.get(meta_key)
+        if isinstance(entry, dict) and entry.get("status") in {
+            "PASS",
+            "FAIL",
+            "WARNING",
+            "BLOCKED",
+            "NOT_TESTED",
+        }:
+            v_status: ReadinessStatus = entry["status"]
+            v_detail = str(entry.get("detail") or f"Verified at {entry.get('verified_at', 'unknown')}")
+        else:
+            v_status = "NOT_TESTED"
+            v_detail = "No recorded verification run metadata found yet."
+        checks.append(
+            ReadinessCheckItem(key=key, label=label, status=v_status, detail=v_detail)
+        )
+
+    # 13. Overall Production Release Readiness Rollup
     statuses = {c.status for c in checks}
     if "FAIL" in statuses or "BLOCKED" in statuses:
         overall: ReadinessStatus = "BLOCKED"

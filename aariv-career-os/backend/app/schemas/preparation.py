@@ -234,6 +234,22 @@ class ApplicationEventResponse(BaseModel):
     created_at: datetime
 
 
+class ApplicationTrackingUpdateRequest(BaseModel):
+    status: Literal[
+        "DISCOVERED",
+        "VERIFIED",
+        "ELIGIBLE",
+        "PREPARED",
+        "SUBMITTED",
+        "ASSESSMENT",
+        "INTERVIEW",
+        "OFFER",
+        "REJECTED",
+    ]
+    note: str | None = Field(default=None, max_length=1000)
+    confirmation_reference: str | None = Field(default=None, max_length=128)
+
+
 class ApplicationPreparationResponse(BaseModel):
     id: uuid.UUID
     opportunity_id: uuid.UUID
@@ -244,6 +260,9 @@ class ApplicationPreparationResponse(BaseModel):
     status: str
     preparation_status: str
     approved_for_preparation_at: datetime | None
+    submitted_at: datetime | None = None
+    confirmation_reference: str | None = None
+    confirmation_evidence: dict = Field(default_factory=dict)
     submission_enabled: Literal[False] = False
     review_checklist: dict
     answers: list[ApplicationAnswerResponse]
