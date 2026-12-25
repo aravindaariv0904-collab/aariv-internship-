@@ -1,0 +1,57 @@
+# Environment
+NODE_ENV=
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Frontend / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Storage & uploads (never commit personal resumes or tokens)
+storage/
+uploads/
+*.pdf
+*.docx
+*.pem
+*.key
+*.p12
+firebase-adminsdk*.json
+client_secret*.json
+credentials.json
+token.json
+*.sql
+*.dump
+*.dump.enc
+*.bak
+backups/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*.log

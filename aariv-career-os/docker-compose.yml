@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: aariv-career-os-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aariv_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aariv_local_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-aariv_career_os}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - aariv_postgres_data:/var/lib/postgresql/data
+      - ./database/schemas/init_extensions.sql:/docker-entrypoint-initdb.d/01-init-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aariv_user} -d ${POSTGRES_DB:-aariv_career_os}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  aariv_postgres_data:

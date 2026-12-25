@@ -1,0 +1,41 @@
+# AARIV Career OS — Stateless Production Backend Container (Free-Tier Compatible)
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PORT=8000
+
+WORKDIR /app
+
+# Install runtime dependencies for PyMuPDF / psycopg / healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd --create-home --shell /bin/bash aariv
+
+COPY backend/pyproject.toml /app/backend/pyproject.toml
+COPY backend/app /app/backend/app
+COPY agents /app/agents
+COPY automation /app/automation
+COPY database /app/database
+COPY infrastructure/deployment/entrypoint.sh /app/entrypoint.sh
+
+RUN pip install --upgrade pip && pip install /app/backend \
+    && chmod +x /app/entrypoint.sh \
+    && mkdir -p /app/storage/documents /app/storage/backups \
+    && chmod 700 /app/storage /app/storage/documents /app/storage/backups \
+    && chown -R aariv:aariv /app
+
+USER aariv
+WORKDIR /app/backend
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD curl -fsS "http://127.0.0.1:${PORT}/api/v1/health/live" || exit 1
+
+ENTRYPOINT ["/app/entrypoint.sh"]

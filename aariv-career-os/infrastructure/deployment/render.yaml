@@ -1,0 +1,45 @@
+# Render Free-Tier Blueprint for AARIV Career OS Backend
+# Note: Render Free Web Services sleep after 15 minutes of inactivity and use ephemeral disk.
+# All persistent state lives in external managed PostgreSQL (e.g., Neon Free Tier).
+services:
+  - type: web
+    name: aariv-career-os-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/deployment/Dockerfile.backend
+    dockerContext: .
+    healthCheckPath: /api/v1/health/live
+    autoDeploy: false
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SINGLE_USER_REGISTRATION_LOCK
+        value: "true"
+      - key: OUTBOUND_EMAIL_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET_KEY
+        sync: false
+      - key: ENCRYPTION_MASTER_KEY
+        sync: false
+      - key: ENCRYPTION_PREVIOUS_KEYS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: GMAIL_OAUTH_CLIENT_ID
+        sync: false
+      - key: GMAIL_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_OAUTH_REDIRECT_URI
+        sync: false
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_VAPID_PUBLIC_KEY
+        sync: false
